@@ -18,7 +18,18 @@ const parser = new XMLParser({
   ignoreAttributes: false,
   processEntities: false,
   parseTagValue: false,
-  trimValues: true
+  cdataPropName: "__cdata",
+  stopNodes: ["*.content", "*.summary"],
+  tagValueProcessor: (name, value) => {
+    if (name === "content" || name === "summary") {
+      const cdata = value.match(/^\s*<!\[CDATA\[([\s\S]*)\]\]>\s*$/u);
+      if (cdata) return cdata[1];
+      // XHTML keeps its inner XML, including mixed text/element order and entities.
+      if (value.includes("<")) return value;
+    }
+    return ["content", "summary", "description", "content:encoded"].includes(name) ? decodeXmlText(value) : value;
+  },
+  trimValues: false
 });
 
 export function parseFeedDocument(xml: string, feedId: string): ParsedFeed {
@@ -72,7 +83,7 @@ function parseRssLikeDocument(
     items,
     missingPublishedAtCount,
     siteUrl: normalizeUrl(readText(channel.link)),
-    title: readText(channel.title)
+    title: normalizeText(readText(channel.title))
   };
 }
 
@@ -98,7 +109,7 @@ function parseAtomDocument(
     items,
     missingPublishedAtCount,
     siteUrl,
-    title: readText(feed.title)
+    title: normalizeText(readText(feed.title))
   };
 }
 
@@ -115,10 +126,9 @@ function normalizeRssItem(item: Record<string, unknown> | null, feedId: string):
     normalizeText(readText(item.author)) ??
     normalizeText(readText(item["itunes:author"]));
   const summaryText =
-    normalizeText(readText(item.description)) ?? normalizeText(readText(item.summary));
+    contentText(item.description) ?? contentText(item.summary);
   const contentHtml =
-    normalizeText(readText(item["content:encoded"])) ??
-    normalizeText(readText(item.description));
+    contentText(item["content:encoded"]) ?? summaryText;
   const publishedAt = parsePublishedAt([
     readText(item.pubDate),
     readText(item.published),
@@ -132,7 +142,7 @@ function normalizeRssItem(item: Record<string, unknown> | null, feedId: string):
     dedupeKey: buildDedupeKey(feedId, guid, url, title, publishedAt),
     guid,
     publishedAt,
-    rawExtensionData: collectExtensionData(item),
+    rawExtensionData: { ...collectExtensionData(item), "fy:contentType": looksLikeHtml(contentHtml) ? "html" : "text" },
     summaryText,
     title,
     url
@@ -153,8 +163,10 @@ function normalizeAtomEntry(
   const author = normalizeText(
     readText(readObject(entry.author)?.name) ?? readText(entry["itunes:author"])
   );
-  const summaryText = normalizeText(readText(entry.summary));
-  const contentHtml = normalizeText(readText(entry.content)) ?? summaryText;
+  const summary = atomContent(entry.summary);
+  const content = atomContent(entry.content) ?? summary;
+  const summaryText = summary?.value ?? null;
+  const contentHtml = content?.value ?? null;
   const publishedAt = parsePublishedAt([
     readText(entry.published),
     readText(entry.updated),
@@ -167,7 +179,11 @@ function normalizeAtomEntry(
     dedupeKey: buildDedupeKey(feedId, guid, url, title, publishedAt),
     guid,
     publishedAt,
-    rawExtensionData: collectExtensionData(entry),
+    rawExtensionData: {
+      ...collectExtensionData(entry),
+      "fy:contentType": content?.type ?? "text",
+      "atom:enclosure": getArray(entry.link).filter((link) => readObject(link)?.["@_rel"] === "enclosure")
+    },
     summaryText,
     title,
     url
@@ -295,4 +311,36 @@ function deriveFaviconUrl(siteUrl: string | null): string | null {
   } catch {
     return null;
   }
+}
+
+// Decode the XML layer once. CDATA bypasses this processor so HTML entities stay intact.
+function decodeXmlText(value: string): string {
+  return value.replace(/&(lt|gt|amp|quot|apos|#x[0-9a-f]+|#[0-9]+);/gi, (match, entity: string) => {
+    const named: Record<string, string> = { lt: "<", gt: ">", amp: "&", quot: '"', apos: "'" };
+    if (entity in named) return named[entity]!;
+    const code = entity.startsWith("#x") ? Number.parseInt(entity.slice(2), 16) : Number(entity.slice(1));
+    return code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff) ? String.fromCodePoint(code) : match;
+  });
+}
+
+function contentText(value: unknown): string | null {
+  const text = readText(value);
+  return text?.trim() ? text : null;
+}
+
+function looksLikeHtml(value: string | null): boolean {
+  return /<\/?[a-z][a-z0-9:-]*(?:\s[^<>]*|\s*\/?)>/iu.test(value ?? "");
+}
+
+function atomContent(input: unknown): { value: string; type: "html" | "text" } | null {
+  const object = readObject(input);
+  const type = readText(object?.["@_type"]) ?? "text";
+  if (object?.["@_src"]) return null;
+  if (type === "xhtml") {
+    const value = contentText(input) ?? "";
+    return value.trim() ? { value, type: "html" } : null;
+  }
+  if (!["text", "html", "text/plain", "text/html"].includes(type)) return null;
+  const value = contentText(input);
+  return value ? { value, type: type === "html" || type === "text/html" ? "html" : "text" } : null;
 }

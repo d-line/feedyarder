@@ -21,12 +21,21 @@ type ItemResponse = {
   url: string | null;
   author: string | null;
   summaryText: string | null;
+  contentType?: ("text" | "html") | undefined;
+  attachments?: Array<ItemAttachment> | undefined;
   contentHtml: string | null;
   publishedAt: string | null;
   media: ItemMediaResponse;
   isRead: boolean;
   isStarred: boolean;
   createdAt: string;
+};
+type ItemAttachment = {
+  url: string;
+  mimeType: string | null;
+  length: number | null;
+  title: string | null;
+  kind: "image" | "video" | "audio" | "document" | "unknown";
 };
 type ItemMediaResponse = {
   kind: string | null;
@@ -175,6 +184,15 @@ const ImportOpmlResponse = z
     skippedFeedCount: z.number().int(),
   })
   .strict();
+const ItemAttachment: z.ZodType<ItemAttachment> = z
+  .object({
+    url: z.string().url(),
+    mimeType: z.union([z.string(), z.null()]),
+    length: z.union([z.number(), z.null()]),
+    title: z.union([z.string(), z.null()]),
+    kind: z.enum(["image", "video", "audio", "document", "unknown"]),
+  })
+  .strict();
 const ItemMediaResponse: z.ZodType<ItemMediaResponse> = z
   .object({
     kind: z.union([z.string(), z.null()]),
@@ -194,6 +212,8 @@ const ItemResponse: z.ZodType<ItemResponse> = z
     url: z.union([z.string(), z.null()]),
     author: z.union([z.string(), z.null()]),
     summaryText: z.union([z.string(), z.null()]),
+    contentType: z.enum(["text", "html"]).optional(),
+    attachments: z.array(ItemAttachment).optional(),
     contentHtml: z.union([z.string(), z.null()]),
     publishedAt: z.union([z.string(), z.null()]),
     media: ItemMediaResponse,
@@ -240,6 +260,7 @@ export const schemas = {
   FetchEventResponse,
   ImportOpmlRequest,
   ImportOpmlResponse,
+  ItemAttachment,
   ItemMediaResponse,
   ItemResponse,
   ItemListResponse,

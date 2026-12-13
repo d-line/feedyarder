@@ -1,0 +1,14 @@
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:media="http://search.yahoo.com/mrss/"><channel><title>Content regression</title>
+<item><guid>plain</guid><description>  Первый абзац сообщения.
+Single line 😀 中文
+
+
+  • Второй абзац
+    indented
+https://example.com/article?a=1&amp;b=2
+</description><enclosure url="http://10.0.1.26:8081/media/image.jpg" length="123456" type="image/jpeg"/><enclosure url="http://10.0.1.26:8081/media/video.mp4" length="2845712" type="video/mp4"/><enclosure url="https://example.com/audio.mp3" type="audio/mpeg"/><media:group><media:content url="https://example.com/no-type.gif"/><media:content url="http://10.0.1.26:8081/media/image.jpg" type="image/jpeg"/></media:group></item>
+<item><guid>html</guid><description>Summary</description><content:encoded><![CDATA[<h2>Full article</h2><p>One &amp; two<br>next</p><p>Second paragraph</p><blockquote>Quote</blockquote><ul><li>Bullet</li></ul><pre>  code
+next</pre><img src="https://example.com/picture.jpg"><video src="http://10.0.1.26/video.mp4" autoplay></video><script>alert(1)</script>]]></content:encoded></item>
+<item><guid>escaped</guid><description>&lt;p&gt;HTML &amp;amp; entities&lt;/p&gt;</description></item>
+<item><guid>empty</guid><description/></item>
+</channel></rss>

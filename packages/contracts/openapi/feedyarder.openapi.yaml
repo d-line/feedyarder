@@ -1004,6 +1004,14 @@ components:
           type: [string, "null"]
         summaryText:
           type: [string, "null"]
+        contentType:
+          type: string
+          enum: [text, html]
+          description: Display type of contentHtml; omitted for legacy items.
+        attachments:
+          type: array
+          items:
+            $ref: "#/components/schemas/ItemAttachment"
         contentHtml:
           type: [string, "null"]
         publishedAt:
@@ -1018,6 +1026,24 @@ components:
         createdAt:
           type: string
           format: date-time
+    ItemAttachment:
+      type: object
+      additionalProperties: false
+      required: [url, mimeType, length, title, kind]
+      properties:
+        url:
+          type: string
+          format: uri
+        mimeType:
+          type: [string, "null"]
+        length:
+          type: [integer, "null"]
+          minimum: 0
+        title:
+          type: [string, "null"]
+        kind:
+          type: string
+          enum: [image, video, audio, document, unknown]
     ItemMediaResponse:
       type: object
       additionalProperties: false

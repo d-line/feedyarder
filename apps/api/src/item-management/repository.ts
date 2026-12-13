@@ -1,5 +1,7 @@
 import type { Pool } from "pg";
 
+import { mapAttachments, safeMediaUrl, type ItemAttachment } from "./attachments.js";
+
 export interface ItemListFilters {
   cursor: string | null;
   feedId: string | null;
@@ -32,6 +34,8 @@ interface CursorPayload {
 }
 
 export interface ItemResponse {
+  contentType?: "text" | "html" | undefined;
+  attachments: ItemAttachment[];
   id: string;
   feedId: string;
   feedTitle: string | null;
@@ -65,6 +69,8 @@ export function mapItem(row: ItemRow): ItemResponse {
   const mediaDescription = readMediaDescription(row.raw_extension_data);
 
   return {
+    attachments: mapAttachments(row.raw_extension_data),
+    contentType: readContentType(row.raw_extension_data),
     author: row.author,
     contentHtml: row.content_html,
     createdAt: row.created_at.toISOString(),
@@ -273,8 +279,10 @@ export async function updateItemState(
 
 function mapItemMedia(row: ItemRow): ItemMediaResponse {
   const extensions = readObject(row.raw_extension_data) ?? {};
-  const youtubeVideoId = readText(extensions["yt:videoId"]) ?? extractYoutubeVideoId(row.url);
-  const enclosure = readObject(extensions.enclosure);
+  const youtubeVideoId = sanitizeYoutubeVideoId(readText(extensions["yt:videoId"])) ?? extractYoutubeVideoId(row.url);
+  const enclosure = readArray(extensions.enclosure).map(readObject).find((node) =>
+    readText(node?.["@_type"] ?? node?.type)?.startsWith("audio/")
+  ) ?? null;
   const enclosureUrl = normalizeUrl(readText(enclosure?.["@_url"]) ?? readText(enclosure?.url));
   const enclosureType = normalizeText(readText(enclosure?.["@_type"]) ?? readText(enclosure?.type));
   const mediaGroup = readObject(extensions["media:group"]);
@@ -378,7 +386,7 @@ function normalizeUrl(value: string | null): string | null {
   }
 
   try {
-    return new URL(value).toString();
+    return safeMediaUrl(value);
   } catch {
     return null;
   }
@@ -512,4 +520,9 @@ function decodeCursor(value: string): CursorPayload | null {
   } catch {
     return null;
   }
+}
+
+function readContentType(raw: unknown): "text" | "html" | undefined {
+  const type = readObject(raw)?.["fy:contentType"];
+  return type === "text" || type === "html" ? type : undefined;
 }

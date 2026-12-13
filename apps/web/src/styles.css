@@ -372,7 +372,7 @@ button:disabled {
   color: var(--text);
   font: inherit;
   white-space: pre-wrap;
-  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .story-body-html {
@@ -822,3 +822,25 @@ button:disabled {
     grid-column: 2 / 4;
   }
 }
+
+.story-attachments {
+  max-width: 52rem;
+  overflow-wrap: anywhere;
+}
+
+.story-attachment { margin: 1rem 0; }
+
+.story-attachment img,
+.story-attachment video,
+.story-attachment audio,
+.story-body-html video,
+.story-body-html audio {
+  display: block;
+  max-width: 100%;
+}
+
+.story-attachment video,
+.story-attachment img,
+.story-body-html video { max-height: 60dvh; height: auto; }
+
+.story-body-html pre { white-space: pre-wrap; overflow-wrap: anywhere; }

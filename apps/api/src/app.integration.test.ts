@@ -531,6 +531,33 @@ describe("API integration", () => {
     expect(onlyFeedOne.data[1]?.status).toBe("not_modified");
   });
 
+  it("preserves display text and attachment metadata through storage and search with existing item state", async () => {
+    await setupAndLogin();
+    const pool = requireTestPool();
+    const feed = await createFeedForTest({ feedUrl: "https://example.com/formatting.xml", title: "Formatting" });
+    const text = "  Первый абзац 😀\nLinebreaktoken\n\n  • Indented 中文\nhttps://example.com/article";
+    const id = await insertItem(pool, {
+      feedId: feed.id, guid: "formatting-regression", dedupeKey: "formatting-regression",
+      title: "Formatting", url: null, author: null, summaryText: text, contentHtml: text,
+      publishedAt: null, isRead: true, isStarred: true,
+      rawExtensionData: {
+        "fy:contentType": "text",
+        enclosure: [
+          { "@_url": "http://10.0.1.26/media/image.jpg", "@_type": "image/jpeg", "@_length": "123456" },
+          { "@_url": "http://10.0.1.26/media/movie.mp4", "@_type": "video/mp4" }
+        ]
+      }
+    });
+    const response = await request<{ items: Array<{ id: string; contentHtml: string; contentType: string; attachments: Array<{ kind: string; length: number | null }>; isRead: boolean; isStarred: boolean }> }>("/items?q=Linebreaktoken");
+    expect(response.response.status).toBe(200);
+    expect(response.data.items).toHaveLength(1);
+    expect(response.data.items[0]).toMatchObject({ id, contentHtml: text, contentType: "text", isRead: true, isStarred: true });
+    expect(response.data.items[0]?.attachments).toEqual([
+      expect.objectContaining({ kind: "image", length: 123456 }),
+      expect.objectContaining({ kind: "video" })
+    ]);
+  });
+
   it("supports item search and filter combinations with cursor pagination", async () => {
     await setupAndLogin();
     const pool = requireTestPool();
@@ -1306,6 +1333,7 @@ async function insertItem(
     author: string | null;
     summaryText: string | null;
     contentHtml: string | null;
+    rawExtensionData?: Record<string, unknown>;
     publishedAt: string | null;
     isRead: boolean;
     isStarred: boolean;
@@ -1337,7 +1365,7 @@ async function insertItem(
         $7,
         $8,
         $9::timestamptz,
-        '{}'::jsonb,
+        $12::jsonb,
         $10,
         $11
       )
@@ -1354,7 +1382,8 @@ async function insertItem(
       input.contentHtml,
       input.publishedAt,
       input.isRead,
-      input.isStarred
+      input.isStarred,
+      JSON.stringify(input.rawExtensionData ?? {})
     ]
   );
 

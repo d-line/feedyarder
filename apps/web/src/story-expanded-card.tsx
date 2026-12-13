@@ -3,7 +3,6 @@ import moment from "moment";
 
 import { SimilarArticles } from "./similar-articles.js";
 import { StoryBody } from "./story-body.js";
-import { StoryMediaPlayer } from "./story-media-player.js";
 
 interface StoryExpandedCardProps {
   item: Item;
@@ -26,10 +25,9 @@ export function StoryExpandedCard({
         <span>read:{item.isRead ? "yes" : "no"}</span>
         <span>starred:{item.isStarred ? "yes" : "no"}</span>
       </div>
-      {item.media.kind ? (
-        <StoryMediaPlayer media={item.media} title={item.title ?? item.feedTitle ?? "media item"} />
-      ) : null}
-      <StoryBody contentHtml={item.contentHtml} summaryText={item.summaryText} />
+      <StoryBody contentHtml={item.contentHtml} summaryText={item.summaryText}
+        contentType={item.contentType} attachments={item.attachments} media={item.media}
+        title={item.title ?? item.feedTitle ?? "media item"} baseUrl={item.url} />
       <SimilarArticles itemId={item.id} onSelectItem={onSelectSimilar} />
       <div className="story-actions">
         <button onClick={() => onToggleRead(item)} type="button">

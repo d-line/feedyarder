@@ -1,0 +1,8 @@
+<feed xmlns="http://www.w3.org/2005/Atom"><title>Atom</title>
+<entry><id>text</id><summary>Summary</summary><content type="text">  literal &lt;b&gt;text&lt;/b&gt;
+
+  • 😀 Привет</content><link rel="enclosure" href="http://10.0.1.26/media/movie.mp4?a=1&amp;b=2" type="video/mp4" length="42"/></entry>
+<entry><id>html</id><summary>Short</summary><content type="html">&lt;p&gt;Full &amp;amp; safe&lt;br/&gt;body&lt;/p&gt;</content></entry>
+<entry><id>xhtml</id><content type="xhtml"><div xmlns="http://www.w3.org/1999/xhtml"><p>First <em>emphasis</em> tail</p><p>Second</p></div></content></entry>
+<entry><id>external</id><summary>Fallback</summary><content src="https://example.com/article" type="html"/></entry>
+</feed>

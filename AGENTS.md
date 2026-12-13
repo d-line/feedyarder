@@ -268,6 +268,14 @@ If the project direction changes, this file must be updated to reflect the new a
 - Real-corpus relevance calibration, scale measurement, and production rollout
   remain explicit gates before the ranking thresholds are considered final.
 
+## Content formatting and attachments
+
+- Preserve display whitespace separately from search and similarity normalization.
+- Store selected content in the existing content_html column and its text/html type in raw_extension_data. Prefer full content over summaries and respect Atom content types.
+- Expose safe RSS, Media RSS, and Atom attachments as a list while retaining the existing media response for YouTube and podcast compatibility.
+- Render plain text with preserved whitespace and sanitized HTML with semantic formatting. Keep media loading in the browser.
+- Existing stories remain immutable during ordinary fetching; any repair must target existing identities and preserve user state.
+
 ## Working Rule
 
 - If the user changes a requirement, revises a decision, or explicitly accepts a new tradeoff, update this file before proceeding with substantial implementation that depends on that change.
