@@ -1,4 +1,4 @@
-import { memo, type RefObject } from "react";
+import { useCallback, memo, type RefObject } from "react";
 import type { Item } from "@feedyarder/contracts";
 import moment from "moment";
 import { StoryExpandedCard } from "./story-expanded-card.js";
@@ -25,6 +25,13 @@ export const StoryRow = memo(function StoryRow({
   handleToggleRead,
   handleToggleStar,
 }: Props) {
+  const registerRow = useCallback(
+    (element: HTMLElement | null) => {
+      if (element) itemRefs.current[item.id] = element;
+      else delete itemRefs.current[item.id];
+    },
+    [itemRefs, item.id]
+  );
   return (
     <article
       className={
@@ -36,9 +43,7 @@ export const StoryRow = memo(function StoryRow({
           ? "story-row story-row-active"
           : "story-row"
       }
-      ref={(element) => {
-        itemRefs.current[item.id] = element;
-      }}
+      ref={registerRow}
     >
       <button
         className="story-collapsed story-collapsed-button"
@@ -58,8 +63,8 @@ export const StoryRow = memo(function StoryRow({
           onSelectSimilar={(similarItem) =>
             handleSelectSimilar(item.id, similarItem)
           }
-          onToggleRead={(targetItem) => void handleToggleRead(targetItem)}
-          onToggleStar={(targetItem) => void handleToggleStar(targetItem)}
+          onToggleRead={handleToggleRead}
+          onToggleStar={handleToggleStar}
         />
       ) : null}
     </article>

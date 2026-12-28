@@ -1,5 +1,5 @@
 import { ReaderToolbar, type ReaderFilters } from "./reader-toolbar.js";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { type Feed, type Folder, type Item } from "@feedyarder/contracts";
 
@@ -84,6 +84,175 @@ export function ReaderRoute() {
       observer.disconnect();
     };
   }, [isLoading, isLoadingMore, items, nextCursor]);
+
+  async function loadReaderState(reset: boolean): Promise<void> {
+    try {
+      if (reset) {
+        setIsLoading(true);
+      } else {
+        setIsLoadingMore(true);
+      }
+
+      setErrorMessage(null);
+
+      const [foldersResponse, feedsResponse, itemResponse] = await Promise.all([
+        listFolders(),
+        listFeeds(),
+        loadItemsPage(reset ? null : nextCursor),
+      ]);
+
+      setFolders(foldersResponse);
+      setFeeds(feedsResponse);
+      setItems((current) =>
+        reset ? itemResponse.items : [...current, ...itemResponse.items]
+      );
+      setNextCursor(itemResponse.nextCursor);
+    } catch (error) {
+      setErrorMessage(getErrorMessage(error));
+    } finally {
+      setIsLoading(false);
+      setIsLoadingMore(false);
+    }
+  }
+
+  async function loadItemsPage(cursor: string | null) {
+    return listItems({
+      cursor,
+      limit: 100,
+      ...(feedId ? { feedId } : {}),
+      ...(folderId ? { folderId } : {}),
+      ...(filters.q ? { q: filters.q } : {}),
+      ...(filters.readMode === "unread" ? { read: false } : {}),
+      ...(filters.starredOnly ? { starred: true } : {}),
+    });
+  }
+
+  const updateScopeFilter = useCallback(
+    (key: "feedId" | "folderId", value: string): void => {
+      setSearchParams((current) => {
+        const next = new URLSearchParams(current);
+        if (value) {
+          next.set(key, value);
+        } else {
+          next.delete(key);
+        }
+        return next;
+      });
+    },
+    [setSearchParams]
+  );
+
+  const handleToggleRead = useCallback(async (item: Item): Promise<void> => {
+    const updated = await updateItemState(item.id, {
+      isRead: !item.isRead,
+    });
+
+    setItems((current) =>
+      current.map((entry) => (entry.id === updated.id ? updated : entry))
+    );
+  }, []);
+
+  const handleToggleStar = useCallback(async (item: Item): Promise<void> => {
+    const updated = await updateItemState(item.id, {
+      isStarred: !item.isStarred,
+    });
+
+    setItems((current) =>
+      current.map((entry) => (entry.id === updated.id ? updated : entry))
+    );
+  }, []);
+
+  const scrollItemToTop = useCallback((itemId: string): void => {
+    const element = itemRefs.current[itemId];
+
+    if (!element) {
+      return;
+    }
+
+    const listElement = element.parentElement;
+    const listStyles = listElement
+      ? window.getComputedStyle(listElement)
+      : null;
+    const rowStyles = window.getComputedStyle(element);
+    const rowGap = Number.parseFloat(
+      listStyles?.rowGap ?? listStyles?.gap ?? "0"
+    );
+    const borderTop = Number.parseFloat(rowStyles.borderTopWidth || "0");
+    const visualOffset = rowGap + borderTop + 6;
+    const top =
+      window.scrollY + element.getBoundingClientRect().top - visualOffset;
+
+    window.scrollTo({
+      behavior: "smooth",
+      top: Math.max(0, top),
+    });
+  }, []);
+
+  const selectItem = useCallback(
+    (itemId: string, options?: { carryExpanded?: boolean }): void => {
+      setActiveItemId(itemId);
+
+      if (options?.carryExpanded) {
+        setExpandedItemId(itemId);
+
+        requestAnimationFrame(() => {
+          scrollItemToTop(itemId);
+        });
+
+        return;
+      }
+
+      requestAnimationFrame(() => {
+        itemRefs.current[itemId]?.scrollIntoView({
+          block: "nearest",
+        });
+      });
+    },
+    [scrollItemToTop]
+  );
+
+  const handleToggleExpanded = useCallback(
+    (itemId: string): void => {
+      setActiveItemId(itemId);
+      setExpandedItemId((current) => (current === itemId ? null : itemId));
+      requestAnimationFrame(() => scrollItemToTop(itemId));
+    },
+    [scrollItemToTop]
+  );
+
+  const handleSelectSimilar = useCallback(
+    (sourceItemId: string, similarItem: Item): void => {
+      setItems((current) => {
+        const existingIndex = current.findIndex(
+          (item) => item.id === similarItem.id
+        );
+
+        if (existingIndex >= 0) {
+          return current;
+        }
+
+        const sourceIndex = current.findIndex(
+          (item) => item.id === sourceItemId
+        );
+        const insertIndex = sourceIndex >= 0 ? sourceIndex + 1 : current.length;
+
+        return [
+          ...current.slice(0, insertIndex),
+          similarItem,
+          ...current.slice(insertIndex),
+        ];
+      });
+      setActiveItemId(similarItem.id);
+      setExpandedItemId(similarItem.id);
+
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          scrollItemToTop(similarItem.id);
+        });
+      });
+    },
+    [scrollItemToTop]
+  );
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent): void {
@@ -201,172 +370,15 @@ export function ReaderRoute() {
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [activeItemId, expandedItemId, items]);
-
-  async function loadReaderState(reset: boolean): Promise<void> {
-    try {
-      if (reset) {
-        setIsLoading(true);
-      } else {
-        setIsLoadingMore(true);
-      }
-
-      setErrorMessage(null);
-
-      const [foldersResponse, feedsResponse, itemResponse] = await Promise.all([
-        listFolders(),
-        listFeeds(),
-        loadItemsPage(reset ? null : nextCursor),
-      ]);
-
-      setFolders(foldersResponse);
-      setFeeds(feedsResponse);
-      setItems((current) =>
-        reset ? itemResponse.items : [...current, ...itemResponse.items]
-      );
-      setNextCursor(itemResponse.nextCursor);
-    } catch (error) {
-      setErrorMessage(getErrorMessage(error));
-    } finally {
-      setIsLoading(false);
-      setIsLoadingMore(false);
-    }
-  }
-
-  async function loadItemsPage(cursor: string | null) {
-    return listItems({
-      cursor,
-      limit: 100,
-      ...(feedId ? { feedId } : {}),
-      ...(folderId ? { folderId } : {}),
-      ...(filters.q ? { q: filters.q } : {}),
-      ...(filters.readMode === "unread" ? { read: false } : {}),
-      ...(filters.starredOnly ? { starred: true } : {}),
-    });
-  }
-
-  function updateScopeFilter(key: "feedId" | "folderId", value: string): void {
-    setSearchParams((current) => {
-      const next = new URLSearchParams(current);
-      if (value) {
-        next.set(key, value);
-      } else {
-        next.delete(key);
-      }
-      return next;
-    });
-  }
-
-  async function handleToggleRead(item: Item): Promise<void> {
-    const updated = await updateItemState(item.id, {
-      isRead: !item.isRead,
-    });
-
-    setItems((current) =>
-      current.map((entry) => (entry.id === updated.id ? updated : entry))
-    );
-  }
-
-  async function handleToggleStar(item: Item): Promise<void> {
-    const updated = await updateItemState(item.id, {
-      isStarred: !item.isStarred,
-    });
-
-    setItems((current) =>
-      current.map((entry) => (entry.id === updated.id ? updated : entry))
-    );
-  }
-
-  function scrollItemToTop(itemId: string): void {
-    const element = itemRefs.current[itemId];
-
-    if (!element) {
-      return;
-    }
-
-    const listElement = element.parentElement;
-    const listStyles = listElement
-      ? window.getComputedStyle(listElement)
-      : null;
-    const rowStyles = window.getComputedStyle(element);
-    const rowGap = Number.parseFloat(
-      listStyles?.rowGap ?? listStyles?.gap ?? "0"
-    );
-    const borderTop = Number.parseFloat(rowStyles.borderTopWidth || "0");
-    const visualOffset = rowGap + borderTop + 6;
-    const top =
-      window.scrollY + element.getBoundingClientRect().top - visualOffset;
-
-    window.scrollTo({
-      behavior: "smooth",
-      top: Math.max(0, top),
-    });
-  }
-
-  function selectItem(
-    itemId: string,
-    options?: { carryExpanded?: boolean }
-  ): void {
-    setActiveItemId(itemId);
-
-    if (options?.carryExpanded) {
-      setExpandedItemId(itemId);
-
-      requestAnimationFrame(() => {
-        scrollItemToTop(itemId);
-      });
-
-      return;
-    }
-
-    requestAnimationFrame(() => {
-      itemRefs.current[itemId]?.scrollIntoView({
-        block: "nearest",
-      });
-    });
-  }
-
-  function handleToggleExpanded(itemId: string): void {
-    setActiveItemId(itemId);
-    setExpandedItemId((current) => {
-      const nextItemId = current === itemId ? null : itemId;
-
-      requestAnimationFrame(() => {
-        scrollItemToTop(itemId);
-      });
-
-      return nextItemId;
-    });
-  }
-
-  function handleSelectSimilar(sourceItemId: string, similarItem: Item): void {
-    setItems((current) => {
-      const existingIndex = current.findIndex(
-        (item) => item.id === similarItem.id
-      );
-
-      if (existingIndex >= 0) {
-        return current;
-      }
-
-      const sourceIndex = current.findIndex((item) => item.id === sourceItemId);
-      const insertIndex = sourceIndex >= 0 ? sourceIndex + 1 : current.length;
-
-      return [
-        ...current.slice(0, insertIndex),
-        similarItem,
-        ...current.slice(insertIndex),
-      ];
-    });
-    setActiveItemId(similarItem.id);
-    setExpandedItemId(similarItem.id);
-
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        scrollItemToTop(similarItem.id);
-      });
-    });
-  }
+  }, [
+    activeItemId,
+    expandedItemId,
+    items,
+    selectItem,
+    handleToggleExpanded,
+    handleToggleRead,
+    handleToggleStar,
+  ]);
 
   return (
     <section className="screen-content">
