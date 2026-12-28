@@ -1,5 +1,5 @@
 import type { Item } from "@feedyarder/contracts";
-import { Fragment } from "react";
+import { Fragment, memo, useMemo } from "react";
 
 import { sanitizeFeedHtml } from "./sanitize-feed-html.js";
 import { StoryMediaPlayer } from "./story-media-player.js";
@@ -14,7 +14,7 @@ interface StoryBodyProps {
   baseUrl?: string | null;
 }
 
-export function StoryBody({
+export const StoryBody = memo(function StoryBody({
   contentHtml,
   summaryText,
   contentType,
@@ -28,8 +28,13 @@ export function StoryBody({
   const isHtml = contentType === "html" || (
     contentType === undefined && /(?:<|&lt;)\/?[a-z][a-z0-9:-]*(?:\s|>|&gt;|\/>)/iu.test(value)
   );
-  const html = isHtml ? sanitizeFeedHtml(value, contentType === undefined, baseUrl) : null;
-  const embedded = embeddedMediaUrls(html);
+  const html = useMemo(
+    () => isHtml ? sanitizeFeedHtml(value, contentType === undefined, baseUrl) : null,
+    [isHtml, value, contentType, baseUrl]
+  );
+  const embeddedUrls = useMemo(() => embeddedMediaUrls(html), [html]);
+  // Attachment deduplication mutates this working set.
+  const embedded = new Set(embeddedUrls);
   const showPlayer = media?.kind && (!media.enclosureUrl || !embedded.has(media.enclosureUrl));
 
   if (showPlayer && media.enclosureUrl) embedded.add(media.enclosureUrl);
@@ -72,7 +77,7 @@ export function StoryBody({
       ) : null}
     </>
   );
-}
+});
 
 function embeddedMediaUrls(html: string | null): Set<string> {
   const urls = new Set<string>();
