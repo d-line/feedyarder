@@ -34,6 +34,17 @@ export function ReaderRoute() {
   const paginationTriggerRef = useRef<HTMLButtonElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
+  const [directoryError, setDirectoryError] = useState<string | null>(null);
+
+  useEffect(() => {
+    Promise.all([listFolders(), listFeeds()])
+      .then(([folders, feeds]) => {
+        setFolders(folders);
+        setFeeds(feeds);
+      })
+      .catch((error) => setDirectoryError(getApiErrorMessage(error)));
+  }, []);
+
   useEffect(() => {
     void loadReaderState(true);
   }, [feedId, folderId, filters.q, filters.readMode, filters.starredOnly]);
@@ -95,14 +106,7 @@ export function ReaderRoute() {
 
       setErrorMessage(null);
 
-      const [foldersResponse, feedsResponse, itemResponse] = await Promise.all([
-        listFolders(),
-        listFeeds(),
-        loadItemsPage(reset ? null : nextCursor),
-      ]);
-
-      setFolders(foldersResponse);
-      setFeeds(feedsResponse);
+      const itemResponse = await loadItemsPage(reset ? null : nextCursor);
       setItems((current) =>
         reset ? itemResponse.items : [...current, ...itemResponse.items]
       );
@@ -396,6 +400,7 @@ export function ReaderRoute() {
         updateScopeFilter={updateScopeFilter}
         searchInputRef={searchInputRef}
       />
+      {directoryError ? <p className="form-error">{directoryError}</p> : null}
       {errorMessage ? <p className="form-error">{errorMessage}</p> : null}
       {isLoading ? <p className="section-copy">Loading items...</p> : null}
 
