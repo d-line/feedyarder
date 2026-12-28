@@ -1,5 +1,7 @@
 import type { Pool } from "pg";
 
+import { decodeDisplayText } from "../display-text.js";
+
 import { mapAttachments, safeMediaUrl, type ItemAttachment } from "./attachments.js";
 
 export interface ItemListFilters {
@@ -71,18 +73,18 @@ export function mapItem(row: ItemRow): ItemResponse {
   return {
     attachments: mapAttachments(row.raw_extension_data),
     contentType: readContentType(row.raw_extension_data),
-    author: row.author,
+    author: decodeDisplayText(row.author),
     contentHtml: row.content_html,
     createdAt: row.created_at.toISOString(),
     feedId: row.feed_id,
-    feedTitle: row.feed_title,
+    feedTitle: decodeDisplayText(row.feed_title),
     id: row.id,
     isRead: row.is_read,
     isStarred: row.is_starred,
     media: mapItemMedia(row),
     publishedAt: row.published_at?.toISOString() ?? null,
     summaryText: row.summary_text ?? mediaDescription,
-    title: row.title,
+    title: decodeDisplayText(row.title),
     url: row.url
   };
 }

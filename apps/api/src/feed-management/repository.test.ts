@@ -25,7 +25,7 @@ describe("feed-management repository", () => {
           read_item_count: 6,
           site_url: null,
           status: "active",
-          title: "Example"
+          title: "Better Homes &amp; Gardens | Home, Garden, Recipes, &amp; Entertaining"
         }
       ]
     });
@@ -39,6 +39,7 @@ describe("feed-management repository", () => {
     expect(sql).toContain("count(*)::integer as item_count");
     expect(sql).toContain("count(*) filter (where is_read)::integer as read_item_count");
     expect(feeds[0]).toMatchObject({
+      title: "Better Homes & Gardens | Home, Garden, Recipes, & Entertaining",
       itemCount: 8,
       readItemCount: 6
     });
@@ -65,7 +66,7 @@ describe("feed-management repository", () => {
           error_category: "network",
           error_message: "timeout",
           feed_id: "00000000-0000-0000-0000-000000000101",
-          feed_title: "Tech Feed",
+          feed_title: "Tech &amp; Design",
           feed_url: "https://example.com/tech.xml",
           fetched_at: new Date("2026-04-25T01:00:00.000Z"),
           http_status: null,
@@ -96,7 +97,7 @@ describe("feed-management repository", () => {
         errorCategory: "network",
         errorMessage: "timeout",
         feedId: "00000000-0000-0000-0000-000000000101",
-        feedTitle: "Tech Feed",
+        feedTitle: "Tech & Design",
         feedUrl: "https://example.com/tech.xml",
         fetchedAt: "2026-04-25T01:00:00.000Z",
         httpStatus: null,

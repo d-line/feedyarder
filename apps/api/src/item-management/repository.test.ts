@@ -1,9 +1,26 @@
 import type { Pool } from "pg";
 import { describe, expect, it, vi } from "vitest";
 
-import { listItems, updateItemState } from "./repository.js";
+import { listItems, mapItem, updateItemState } from "./repository.js";
 
 describe("item-management repository", () => {
+  it("decodes stored feed and story metadata once without altering content or URLs", () => {
+    const row = buildItemRow({
+      title: "R&amp;D &#8212; &#x1F331; &amp;lt; AT&T &unknown;",
+      contentHtml: "<p>A &amp; B</p>",
+      url: "https://example.com/?a=1&amp;b=2"
+    });
+    row.feed_title = "Better Homes &amp; Gardens";
+    row.author = "O&#39;Brien";
+    expect(mapItem(row)).toMatchObject({
+      title: "R&D — 🌱 &lt; AT&T &unknown;",
+      feedTitle: "Better Homes & Gardens",
+      author: "O'Brien",
+      contentHtml: row.content_html,
+      url: row.url
+    });
+  });
+
   it("builds filter/search query and returns mapped items with next cursor", async () => {
     const rowOne = buildItemRow({
       id: "00000000-0000-0000-0000-000000000111",

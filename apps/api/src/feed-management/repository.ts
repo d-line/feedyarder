@@ -1,5 +1,7 @@
 import type { Pool } from "pg";
 
+import { decodeDisplayText } from "../display-text.js";
+
 export interface FolderRecord {
   id: string;
   title: string;
@@ -112,7 +114,7 @@ function mapFeed(row: FeedRecord): FeedResponse {
     ...(row.read_item_count === undefined ? {} : { readItemCount: row.read_item_count }),
     siteUrl: row.site_url,
     status: row.status,
-    title: row.title
+    title: decodeDisplayText(row.title)
   };
 }
 
@@ -122,7 +124,7 @@ function mapFetchEvent(row: FetchEventRecord): FetchEventResponse {
     errorCategory: row.error_category,
     errorMessage: row.error_message,
     feedId: row.feed_id,
-    feedTitle: row.feed_title,
+    feedTitle: decodeDisplayText(row.feed_title),
     feedUrl: row.feed_url,
     fetchedAt: row.fetched_at.toISOString(),
     httpStatus: row.http_status,
