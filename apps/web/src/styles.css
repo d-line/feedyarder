@@ -358,9 +358,13 @@ kbd {
 .toolbar-button-active .story-star { color: inherit; }
 
 .story-list {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0;
+  position: relative;
+  overflow-anchor: none;
+}
+
+.story-slot {
+  position: absolute;
+  inset-inline: 0;
 }
 
 .story-row {

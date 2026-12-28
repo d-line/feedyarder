@@ -30,6 +30,7 @@ describe("FeedsRoute", () => {
 
   beforeEach(() => {
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+    vi.stubGlobal("scrollTo", vi.fn());
     container = document.createElement("div");
     document.body.append(container);
     root = createRoot(container);
@@ -73,6 +74,7 @@ describe("FeedsRoute", () => {
     });
     container.remove();
     vi.clearAllMocks();
+    vi.unstubAllGlobals();
   });
 
   it("shows feed statistics and opens the editor directly below its row", async () => {

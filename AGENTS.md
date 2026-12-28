@@ -17,7 +17,8 @@ If the project direction changes, this file must be updated to reflect the new a
 
 - Web app only.
 - Single-pane reader UI.
-- Endless cursor-based pagination.
+- Endless cursor-based pagination with a virtualized window of variable-height stories. Keep expanded media mounted while scrolling.
+- Reader read/star actions update immediately and reconcile failed writes. Use a bounded similar-article cache and a searchable feed selector with bounded results.
 - Show unread items and all items.
 - Show starred items.
 - Show unread/all items for a specific feed.
@@ -291,4 +292,3 @@ If the project direction changes, this file must be updated to reflect the new a
 - Worker fetch timeout split (separate connect timeout behavior in addition to total timeout).
 - Favicon extraction improvements (homepage icon discovery via `<link rel="icon">` in addition to feed metadata and `/favicon.ico` fallback).
 - Scale validation work (load/performance testing for ~10k feeds and ~10M items).
-- UI automation coverage for keyboard shortcuts, accordion behavior, and scroll-to-top behavior.

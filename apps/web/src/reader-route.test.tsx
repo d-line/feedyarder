@@ -15,10 +15,11 @@ vi.mock("./api-client.js", () => api);
 
 it("ignores late pagination after search and cancels pending work on unmount", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("scrollTo", vi.fn());
   const container = document.createElement("div");
   const root = createRoot(container);
   const page = (title: string) => ({
-    items: [{ id: title, title }],
+    items: Array.from({ length: 100 }, (_, i) => ({ id: title + i, title })),
     nextCursor: "more",
   });
   let finish!: (result: ReturnType<typeof page>) => void;

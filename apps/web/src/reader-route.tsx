@@ -1,3 +1,4 @@
+import { useStoryWindow } from "./use-story-window.js";
 import { ReaderToolbar, type ReaderFilters } from "./reader-toolbar.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -31,7 +32,8 @@ export function ReaderRoute() {
     starredOnly: false,
   });
   const itemRefs = useRef<Record<string, HTMLElement | null>>({});
-  const paginationTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const { listRef, margin, rows, virtualizer } = useStoryWindow(items);
+  const lastVisible = virtualizer.range?.endIndex ?? -1;
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   const [directoryError, setDirectoryError] = useState<string | null>(null);
@@ -77,9 +79,15 @@ export function ReaderRoute() {
           ...(filters.starredOnly ? { starred: true } : {}),
         });
         if (signal.aborted) return;
-        setItems((current) =>
-          cursor === null ? page.items : [...current, ...page.items]
-        );
+        setItems((current) => {
+          if (cursor === null) return page.items;
+          // A similar story inserted inline may also appear on this page.
+          const loaded = new Set(current.map((item) => item.id));
+          return [
+            ...current,
+            ...page.items.filter((item) => !loaded.has(item.id)),
+          ];
+        });
         setNextCursor(page.nextCursor);
       } catch (error) {
         if (!signal.aborted) setErrorMessage(getErrorMessage(error));
@@ -129,33 +137,17 @@ export function ReaderRoute() {
       return;
     }
 
-    const target = paginationTriggerRef.current;
-
-    if (!target || typeof IntersectionObserver === "undefined") {
-      return;
-    }
-
-    let disconnected = false;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (disconnected || !entries[0]?.isIntersecting) {
-          return;
-        }
-
-        void loadPage(nextCursor);
-      },
-      {
-        threshold: 0.01,
-      }
-    );
-
-    observer.observe(target);
-
-    return () => {
-      disconnected = true;
-      observer.disconnect();
-    };
-  }, [errorMessage, isLoading, isLoadingMore, items, nextCursor, loadPage]);
+    if (lastVisible >= Math.max(0, items.length - 50))
+      void loadPage(nextCursor);
+  }, [
+    errorMessage,
+    isLoading,
+    isLoadingMore,
+    items.length,
+    nextCursor,
+    loadPage,
+    lastVisible,
+  ]);
 
   const updateScopeFilter = useCallback(
     (key: "feedId" | "folderId", value: string): void => {
@@ -415,11 +407,21 @@ export function ReaderRoute() {
       <header className="reader-header">
         <h1 className="section-kicker">~ / reader</h1>
         <div className="reader-keys">
-          <span><kbd>j</kbd> <kbd>k</kbd> move</span>
-          <span><kbd>o</kbd> open</span>
-          <span><kbd>m</kbd> read</span>
-          <span><kbd>s</kbd> star</span>
-          <span><kbd>/</kbd> search</span>
+          <span>
+            <kbd>j</kbd> <kbd>k</kbd> move
+          </span>
+          <span>
+            <kbd>o</kbd> open
+          </span>
+          <span>
+            <kbd>m</kbd> read
+          </span>
+          <span>
+            <kbd>s</kbd> star
+          </span>
+          <span>
+            <kbd>/</kbd> search
+          </span>
         </div>
       </header>
 
@@ -444,25 +446,37 @@ export function ReaderRoute() {
           <span>Published ↓</span>
         </div>
       )}
-      <div className="story-list" role="list">
-        {items.map((item, index) => {
+      <div
+        className="story-list"
+        role="list"
+        ref={listRef}
+        style={{ height: virtualizer.getTotalSize() }}
+      >
+        {rows.map(({ index, start, key }) => {
+          const item = items[index]!;
           const isExpanded = expandedItemId === item.id;
           const isActive = item.id === activeItemId;
-          const isPaginationTrigger = index === Math.max(0, items.length - 50);
 
           return (
-            <StoryRow
-              key={item.id}
-              item={item}
-              isActive={isActive}
-              isExpanded={isExpanded}
-              itemRefs={itemRefs}
-              paginationRef={isPaginationTrigger ? paginationTriggerRef : null}
-              handleToggleExpanded={handleToggleExpanded}
-              handleSelectSimilar={handleSelectSimilar}
-              handleToggleRead={handleToggleRead}
-              handleToggleStar={handleToggleStar}
-            />
+            <div
+              className="story-slot"
+              role="listitem"
+              key={key}
+              data-index={index}
+              ref={virtualizer.measureElement}
+              style={{ top: start - margin }}
+            >
+              <StoryRow
+                item={item}
+                isActive={isActive}
+                isExpanded={isExpanded}
+                itemRefs={itemRefs}
+                handleToggleExpanded={handleToggleExpanded}
+                handleSelectSimilar={handleSelectSimilar}
+                handleToggleRead={handleToggleRead}
+                handleToggleStar={handleToggleStar}
+              />
+            </div>
           );
         })}
       </div>

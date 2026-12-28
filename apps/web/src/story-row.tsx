@@ -8,7 +8,6 @@ interface Props {
   isActive: boolean;
   isExpanded: boolean;
   itemRefs: RefObject<Record<string, HTMLElement | null>>;
-  paginationRef: RefObject<HTMLButtonElement | null> | null;
   handleToggleExpanded: (id: string) => void;
   handleSelectSimilar: (id: string, item: Item) => void;
   handleToggleRead: (item: Item) => void;
@@ -19,7 +18,6 @@ export const StoryRow = memo(function StoryRow({
   isActive,
   isExpanded,
   itemRefs,
-  paginationRef,
   handleToggleExpanded,
   handleSelectSimilar,
   handleToggleRead,
@@ -49,7 +47,6 @@ export const StoryRow = memo(function StoryRow({
         className="story-collapsed story-collapsed-button"
         aria-expanded={isExpanded}
         onClick={() => handleToggleExpanded(item.id)}
-        ref={paginationRef}
         type="button"
       >
         <span className="story-active-marker" aria-hidden="true">

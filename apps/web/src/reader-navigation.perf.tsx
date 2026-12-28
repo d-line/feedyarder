@@ -23,6 +23,7 @@ it.each([
   [1000, 10000],
 ])("j navigation with %i stories and %i feeds", async (stories, feeds) => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("scrollTo", vi.fn());
   vi.stubGlobal("requestAnimationFrame", () => 0);
   data.items = Array.from({ length: stories }, (_, i) => ({
     id: String(i),
