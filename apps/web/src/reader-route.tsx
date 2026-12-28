@@ -1,3 +1,4 @@
+import { useStoryActions } from "./use-story-actions.js";
 import { useStoryWindow } from "./use-story-window.js";
 import { ReaderToolbar, type ReaderFilters } from "./reader-toolbar.js";
 import {
@@ -15,7 +16,6 @@ import {
   listFeeds,
   listFolders,
   listItems,
-  updateItemState,
 } from "./api-client.js";
 import { StoryRow } from "./story-row.js";
 
@@ -38,7 +38,10 @@ export function ReaderRoute() {
     starredOnly: false,
   });
   const scrollRequest = useRef<"auto" | "start" | null>(null);
-  const { listRef, margin, rows, virtualizer } = useStoryWindow(items, expandedItemId);
+  const { listRef, margin, rows, virtualizer } = useStoryWindow(
+    items,
+    expandedItemId
+  );
   const lastVisible = virtualizer.range?.endIndex ?? -1;
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -59,10 +62,18 @@ export function ReaderRoute() {
     return () => controller.abort();
   }, []);
 
+  const {
+    handleToggleRead,
+    handleToggleStar,
+    writeError,
+    beginPage,
+    duringLoad,
+  } = useStoryActions(setItems);
   const pendingPage = useRef<AbortController | null>(null);
   const loadPage = useCallback(
     async (cursor: string | null) => {
       if (pendingPage.current) return;
+      const changes = beginPage();
       const controller = new AbortController();
       pendingPage.current = controller;
       const { signal } = controller;
@@ -85,13 +96,16 @@ export function ReaderRoute() {
           ...(filters.starredOnly ? { starred: true } : {}),
         });
         if (signal.aborted) return;
+        const incoming = page.items.map((item) =>
+          changes.has(item.id) ? { ...item, ...changes.get(item.id) } : item
+        );
         setItems((current) => {
-          if (cursor === null) return page.items;
+          if (cursor === null) return incoming;
           // A similar story inserted inline may also appear on this page.
           const loaded = new Set(current.map((item) => item.id));
           return [
             ...current,
-            ...page.items.filter((item) => !loaded.has(item.id)),
+            ...incoming.filter((item) => !loaded.has(item.id)),
           ];
         });
         setNextCursor(page.nextCursor);
@@ -99,13 +113,22 @@ export function ReaderRoute() {
         if (!signal.aborted) setErrorMessage(getErrorMessage(error));
       } finally {
         if (!signal.aborted) {
+          duringLoad.current = null;
           pendingPage.current = null;
           setIsLoading(false);
           setIsLoadingMore(false);
         }
       }
     },
-    [feedId, folderId, filters.q, filters.readMode, filters.starredOnly]
+    [
+      feedId,
+      folderId,
+      filters.q,
+      filters.readMode,
+      filters.starredOnly,
+      beginPage,
+      duringLoad,
+    ]
   );
 
   useEffect(() => {
@@ -169,26 +192,6 @@ export function ReaderRoute() {
     },
     [setSearchParams]
   );
-
-  const handleToggleRead = useCallback(async (item: Item): Promise<void> => {
-    const updated = await updateItemState(item.id, {
-      isRead: !item.isRead,
-    });
-
-    setItems((current) =>
-      current.map((entry) => (entry.id === updated.id ? updated : entry))
-    );
-  }, []);
-
-  const handleToggleStar = useCallback(async (item: Item): Promise<void> => {
-    const updated = await updateItemState(item.id, {
-      isStarred: !item.isStarred,
-    });
-
-    setItems((current) =>
-      current.map((entry) => (entry.id === updated.id ? updated : entry))
-    );
-  }, []);
 
   // Resolve the target only after React has committed the accordion change
   // (including any newly inserted similar story).
@@ -400,6 +403,11 @@ export function ReaderRoute() {
         updateScopeFilter={updateScopeFilter}
         searchInputRef={searchInputRef}
       />
+      {writeError && (
+        <p role="alert" className="story-write-error">
+          {writeError}
+        </p>
+      )}
       {directoryError ? <p className="form-error">{directoryError}</p> : null}
       {errorMessage ? <p className="form-error">{errorMessage}</p> : null}
       {isLoading ? <p className="section-copy">Loading items...</p> : null}
@@ -424,7 +432,9 @@ export function ReaderRoute() {
 
           return (
             <div
-              className={isExpanded ? "story-slot story-slot-open" : "story-slot"}
+              className={
+                isExpanded ? "story-slot story-slot-open" : "story-slot"
+              }
               role="listitem"
               key={key}
               data-index={index}

@@ -9,6 +9,7 @@ const api = vi.hoisted(() => ({
   listFeeds: vi.fn().mockResolvedValue([]),
   listFolders: vi.fn().mockResolvedValue([]),
   listItems: vi.fn(),
+  updateItemState: vi.fn(),
   getApiErrorMessage: String,
 }));
 vi.mock("./api-client.js", () => api);
@@ -75,4 +76,54 @@ it("ignores late pagination after search and cancels pending work on unmount", a
     vi.unstubAllGlobals();
   }
   expect(api.listItems.mock.calls[3]?.[0].signal.aborted).toBe(true);
+});
+
+it("applies rapid toggles immediately and rolls back only the failed write", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("scrollTo", vi.fn());
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const item = { id: "test", title: "test", isRead: false, isStarred: false };
+  api.listItems.mockResolvedValueOnce({ items: [item], nextCursor: null });
+  let finish!: () => void;
+  api.updateItemState
+    .mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = () => resolve({ ...item, isRead: true });
+      })
+    )
+    .mockRejectedValueOnce(new Error("offline"));
+  const press = (key: string) =>
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key }));
+    });
+  try {
+    await act(async () =>
+      root.render(
+        <MemoryRouter>
+          <ReaderRoute />
+        </MemoryRouter>
+      )
+    );
+    press("m");
+    expect(container.querySelector(".story-row-read")).toBeTruthy();
+    press("m");
+    press("s");
+    expect(container.querySelector(".story-row-read")).toBeNull();
+    expect(container.querySelector(".story-row .story-star")).toBeTruthy();
+    expect(api.updateItemState).toHaveBeenCalledTimes(1);
+    await act(async () => finish());
+    expect(api.updateItemState).toHaveBeenLastCalledWith("test", {
+      isRead: false,
+      isStarred: true,
+    });
+    expect(container.querySelector(".story-row-read")).toBeTruthy();
+    expect(container.querySelector(".story-row .story-star")).toBeNull();
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+      "offline"
+    );
+  } finally {
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
+  }
 });

@@ -976,3 +976,15 @@ kbd {
 .story-body-html video { max-height: 60dvh; height: auto; }
 
 .story-body-html pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.story-write-error {
+  position: fixed;
+  z-index: 2;
+  bottom: 1rem;
+  right: 1rem;
+  max-width: min(34rem, 90vw);
+  padding: 0.75rem;
+  border: 1px solid var(--error);
+  background: var(--panel);
+  color: var(--error);
+}
