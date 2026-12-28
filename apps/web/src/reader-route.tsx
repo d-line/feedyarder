@@ -1,6 +1,12 @@
 import { useStoryWindow } from "./use-story-window.js";
 import { ReaderToolbar, type ReaderFilters } from "./reader-toolbar.js";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useLayoutEffect,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { useSearchParams } from "react-router-dom";
 import { type Feed, type Folder, type Item } from "@feedyarder/contracts";
 
@@ -31,7 +37,7 @@ export function ReaderRoute() {
     readMode: "unread",
     starredOnly: false,
   });
-  const itemRefs = useRef<Record<string, HTMLElement | null>>({});
+  const scrollRequest = useRef<"auto" | "start" | null>(null);
   const { listRef, margin, rows, virtualizer } = useStoryWindow(items);
   const lastVisible = virtualizer.range?.endIndex ?? -1;
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -184,63 +190,30 @@ export function ReaderRoute() {
     );
   }, []);
 
-  const scrollItemToTop = useCallback((itemId: string): void => {
-    const element = itemRefs.current[itemId];
-
-    if (!element) {
-      return;
-    }
-
-    const listElement = element.parentElement;
-    const listStyles = listElement
-      ? window.getComputedStyle(listElement)
-      : null;
-    const rowStyles = window.getComputedStyle(element);
-    const rowGap = Number.parseFloat(
-      listStyles?.rowGap ?? listStyles?.gap ?? "0"
-    );
-    const borderTop = Number.parseFloat(rowStyles.borderTopWidth || "0");
-    const visualOffset = rowGap + borderTop + 6;
-    const top =
-      window.scrollY + element.getBoundingClientRect().top - visualOffset;
-
-    window.scrollTo({
-      behavior: "smooth",
-      top: Math.max(0, top),
-    });
-  }, []);
+  // Resolve the target only after React has committed the accordion change
+  // (including any newly inserted similar story).
+  useLayoutEffect(() => {
+    const align = scrollRequest.current;
+    if (!align) return;
+    scrollRequest.current = null;
+    const index = items.findIndex((item) => item.id === activeItemId);
+    if (index >= 0) virtualizer.scrollToIndex(index, { align });
+  });
 
   const selectItem = useCallback(
-    (itemId: string, options?: { carryExpanded?: boolean }): void => {
+    (itemId: string, options?: { carryExpanded?: boolean }) => {
+      scrollRequest.current = options?.carryExpanded ? "start" : "auto";
       setActiveItemId(itemId);
-
-      if (options?.carryExpanded) {
-        setExpandedItemId(itemId);
-
-        requestAnimationFrame(() => {
-          scrollItemToTop(itemId);
-        });
-
-        return;
-      }
-
-      requestAnimationFrame(() => {
-        itemRefs.current[itemId]?.scrollIntoView({
-          block: "nearest",
-        });
-      });
+      if (options?.carryExpanded) setExpandedItemId(itemId);
     },
-    [scrollItemToTop]
+    []
   );
 
-  const handleToggleExpanded = useCallback(
-    (itemId: string): void => {
-      setActiveItemId(itemId);
-      setExpandedItemId((current) => (current === itemId ? null : itemId));
-      requestAnimationFrame(() => scrollItemToTop(itemId));
-    },
-    [scrollItemToTop]
-  );
+  const handleToggleExpanded = useCallback((itemId: string) => {
+    scrollRequest.current = "start";
+    setActiveItemId(itemId);
+    setExpandedItemId((current) => (current === itemId ? null : itemId));
+  }, []);
 
   const handleSelectSimilar = useCallback(
     (sourceItemId: string, similarItem: Item): void => {
@@ -264,16 +237,9 @@ export function ReaderRoute() {
           ...current.slice(insertIndex),
         ];
       });
-      setActiveItemId(similarItem.id);
-      setExpandedItemId(similarItem.id);
-
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          scrollItemToTop(similarItem.id);
-        });
-      });
+      selectItem(similarItem.id, { carryExpanded: true });
     },
-    [scrollItemToTop]
+    [selectItem]
   );
 
   useEffect(() => {
@@ -355,7 +321,6 @@ export function ReaderRoute() {
           event.preventDefault();
 
           if (activeIndex <= 0) {
-            selectItem(selectedItem.id);
             return;
           }
 
@@ -459,7 +424,7 @@ export function ReaderRoute() {
 
           return (
             <div
-              className="story-slot"
+              className={isExpanded ? "story-slot story-slot-open" : "story-slot"}
               role="listitem"
               key={key}
               data-index={index}
@@ -470,7 +435,6 @@ export function ReaderRoute() {
                 item={item}
                 isActive={isActive}
                 isExpanded={isExpanded}
-                itemRefs={itemRefs}
                 handleToggleExpanded={handleToggleExpanded}
                 handleSelectSimilar={handleSelectSimilar}
                 handleToggleRead={handleToggleRead}

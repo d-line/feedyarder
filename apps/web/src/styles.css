@@ -362,6 +362,16 @@ kbd {
   overflow-anchor: none;
 }
 
+/* Leave enough scroll room to align even the last expanded story. */
+.story-slot-open::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  height: calc(100dvh - 6px);
+  width: 1px;
+  pointer-events: none;
+}
+
 .story-slot {
   position: absolute;
   inset-inline: 0;

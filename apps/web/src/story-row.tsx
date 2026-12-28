@@ -1,4 +1,4 @@
-import { useCallback, memo, type RefObject } from "react";
+import { memo } from "react";
 import type { Item } from "@feedyarder/contracts";
 import { RelativeTime } from "./relative-time.js";
 import { StoryExpandedCard } from "./story-expanded-card.js";
@@ -7,7 +7,6 @@ interface Props {
   item: Item;
   isActive: boolean;
   isExpanded: boolean;
-  itemRefs: RefObject<Record<string, HTMLElement | null>>;
   handleToggleExpanded: (id: string) => void;
   handleSelectSimilar: (id: string, item: Item) => void;
   handleToggleRead: (item: Item) => void;
@@ -17,19 +16,11 @@ export const StoryRow = memo(function StoryRow({
   item,
   isActive,
   isExpanded,
-  itemRefs,
   handleToggleExpanded,
   handleSelectSimilar,
   handleToggleRead,
   handleToggleStar,
 }: Props) {
-  const registerRow = useCallback(
-    (element: HTMLElement | null) => {
-      if (element) itemRefs.current[item.id] = element;
-      else delete itemRefs.current[item.id];
-    },
-    [itemRefs, item.id]
-  );
   return (
     <article
       className={
@@ -41,7 +32,6 @@ export const StoryRow = memo(function StoryRow({
           ? "story-row story-row-active"
           : "story-row"
       }
-      ref={registerRow}
     >
       <button
         className="story-collapsed story-collapsed-button"

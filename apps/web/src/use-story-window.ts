@@ -21,6 +21,7 @@ export function useStoryWindow(items: Item[]) {
     getItemKey,
     estimateSize: () => 45,
     overscan: 10,
+    scrollPaddingStart: 6,
     scrollMargin: margin,
     measureElement: (element, entry, instance) =>
       measureElement(element, entry, instance) ||
