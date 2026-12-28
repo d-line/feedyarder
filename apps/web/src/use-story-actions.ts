@@ -1,3 +1,4 @@
+import { invalidateSimilarItem } from "./similar-cache.js";
 import {
   useCallback,
   useRef,
@@ -62,6 +63,7 @@ export function useStoryActions(setItems: Dispatch<SetStateAction<Item[]>>) {
         write.queued = {};
         try {
           const updated = await updateItemState(id, patch);
+          invalidateSimilarItem(id);
           write.confirmed = {
             isRead: updated.isRead,
             isStarred: updated.isStarred,

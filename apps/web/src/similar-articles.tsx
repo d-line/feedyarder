@@ -4,7 +4,7 @@ import { RelativeTime } from "./relative-time.js";
 
 import { getApiErrorMessage, listSimilarItems } from "./api-client.js";
 
-const responseCache = new Map<string, SimilarItemsResponse>();
+import { cacheSimilar, getSimilar } from "./similar-cache.js";
 
 interface SimilarArticlesProps {
   itemId: string;
@@ -15,14 +15,12 @@ export function SimilarArticles({
   itemId,
   onSelectItem,
 }: SimilarArticlesProps) {
-  const [response, setResponse] = useState<SimilarItemsResponse | null>(
-    () => responseCache.get(itemId) ?? null
-  );
+  const [response, setResponse] = useState<SimilarItemsResponse | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(!responseCache.has(itemId));
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    const cached = responseCache.get(itemId);
+    const cached = getSimilar(itemId);
 
     if (cached) {
       setResponse(cached);
@@ -41,9 +39,8 @@ export function SimilarArticles({
       signal: controller.signal,
     })
       .then((result) => {
-        if (result.status === "ready") {
-          responseCache.set(itemId, result);
-        }
+        if (controller.signal.aborted) return;
+        cacheSimilar(itemId, result);
 
         setResponse(result);
       })

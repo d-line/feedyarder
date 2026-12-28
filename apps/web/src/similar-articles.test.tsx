@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { cacheSimilar, getSimilar, invalidateSimilarItem } from "./similar-cache.js";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -146,3 +147,16 @@ function buildItem() {
     url: "https://example.com/related"
   };
 }
+
+it("evicts the least recently used result and invalidates changed suggestions", () => {
+  const item = buildItem();
+  for (let i=0; i<50; i++) {
+    cacheSimilar(String(i),{status:"ready",items:[item],count:1,hasMore:false});
+  }
+  expect(getSimilar("0")).toBeDefined();
+  cacheSimilar("50",{status:"ready",items:[item],count:1,hasMore:false});
+  expect(getSimilar("1")).toBeUndefined();
+  expect(getSimilar("0")).toBeDefined();
+  invalidateSimilarItem(item.id);
+  expect(getSimilar("0")).toBeUndefined();
+});
