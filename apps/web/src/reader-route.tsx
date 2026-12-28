@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { type Feed, type Folder, type Item } from "@feedyarder/contracts";
-import moment from "moment";
+
 import {
   getApiErrorMessage,
   listFeeds,
@@ -9,7 +9,7 @@ import {
   listItems,
   updateItemState,
 } from "./api-client.js";
-import { StoryExpandedCard } from "./story-expanded-card.js";
+import { StoryRow } from "./story-row.js";
 
 export function ReaderRoute() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -36,13 +36,7 @@ export function ReaderRoute() {
 
   useEffect(() => {
     void loadReaderState(true);
-  }, [
-    feedId,
-    folderId,
-    filters.q,
-    filters.readMode,
-    filters.starredOnly,
-  ]);
+  }, [feedId, folderId, filters.q, filters.readMode, filters.starredOnly]);
 
   useEffect(() => {
     if (items.length === 0) {
@@ -437,7 +431,9 @@ export function ReaderRoute() {
           <label className="toolbar-filter">
             <span className="toolbar-label">folder</span>
             <select
-              onChange={(event) => updateScopeFilter("folderId", event.target.value)}
+              onChange={(event) =>
+                updateScopeFilter("folderId", event.target.value)
+              }
               value={folderId}
             >
               <option value="">all</option>
@@ -452,7 +448,9 @@ export function ReaderRoute() {
           <label className="toolbar-filter">
             <span className="toolbar-label">feed</span>
             <select
-              onChange={(event) => updateScopeFilter("feedId", event.target.value)}
+              onChange={(event) =>
+                updateScopeFilter("feedId", event.target.value)
+              }
               value={feedId}
             >
               <option value="">all</option>
@@ -496,54 +494,18 @@ export function ReaderRoute() {
           const isPaginationTrigger = index === Math.max(0, items.length - 50);
 
           return (
-            <article
+            <StoryRow
               key={item.id}
-              className={
-                item.isRead
-                  ? isActive
-                    ? "story-row story-row-read story-row-active"
-                    : "story-row story-row-read"
-                  : isActive
-                  ? "story-row story-row-active"
-                  : "story-row"
-              }
-              ref={(element) => {
-                itemRefs.current[item.id] = element;
-              }}
-            >
-              <button
-                className="story-collapsed story-collapsed-button"
-                onClick={() => handleToggleExpanded(item.id)}
-                ref={isPaginationTrigger ? paginationTriggerRef : undefined}
-                type="button"
-              >
-                <span className="story-active-marker">
-                  {isActive ? ">" : " "}
-                </span>
-                <span className="story-feed">
-                  {item.feedTitle ?? "unknown-feed"}
-                </span>
-                <span className="story-title">
-                  {item.title ?? "(untitled item)"}
-                </span>
-                <span className="story-time">{formatItemTimestamp(item)}</span>
-              </button>
-
-              {isExpanded ? (
-                <StoryExpandedCard
-                  item={item}
-                  onSelectSimilar={(similarItem) =>
-                    handleSelectSimilar(item.id, similarItem)
-                  }
-                  onToggleRead={(targetItem) =>
-                    void handleToggleRead(targetItem)
-                  }
-                  onToggleStar={(targetItem) =>
-                    void handleToggleStar(targetItem)
-                  }
-                />
-              ) : null}
-            </article>
+              item={item}
+              isActive={isActive}
+              isExpanded={isExpanded}
+              itemRefs={itemRefs}
+              paginationRef={isPaginationTrigger ? paginationTriggerRef : null}
+              handleToggleExpanded={handleToggleExpanded}
+              handleSelectSimilar={handleSelectSimilar}
+              handleToggleRead={handleToggleRead}
+              handleToggleStar={handleToggleStar}
+            />
           );
         })}
       </div>
@@ -589,14 +551,4 @@ function isInteractiveTarget(target: EventTarget | null): boolean {
     tagName === "select" ||
     tagName === "textarea"
   );
-}
-
-function formatRelativeTimestamp(value: string): string {
-  return moment(value).fromNow();
-}
-
-function formatItemTimestamp(item: Item): string {
-  return item.publishedAt
-    ? formatRelativeTimestamp(item.publishedAt)
-    : "(no pub date)";
 }
