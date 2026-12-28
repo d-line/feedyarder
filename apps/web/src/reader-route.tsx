@@ -38,7 +38,7 @@ export function ReaderRoute() {
     starredOnly: false,
   });
   const scrollRequest = useRef<"auto" | "start" | null>(null);
-  const { listRef, margin, rows, virtualizer } = useStoryWindow(items);
+  const { listRef, margin, rows, virtualizer } = useStoryWindow(items, expandedItemId);
   const lastVisible = virtualizer.range?.endIndex ?? -1;
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 

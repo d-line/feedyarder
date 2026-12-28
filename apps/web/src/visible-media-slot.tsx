@@ -18,7 +18,10 @@ export function VisibleMediaSlot({ children }: VisibleMediaSlotProps) {
 
     const observer = new IntersectionObserver(
       ([entry]) => {
-        setIsVisible(entry?.isIntersecting ?? false);
+        if (entry?.isIntersecting) {
+          setIsVisible(true);
+          observer.disconnect();
+        }
       },
       {
         rootMargin: "240px 0px"
