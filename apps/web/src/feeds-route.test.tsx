@@ -107,9 +107,9 @@ describe("FeedsRoute", () => {
   });
 
   it.each([
-    { label: "stories", key: "feedId", id: "00000000-0000-0000-0000-000000000101", selectIndex: 1 },
-    { label: "news", key: "folderId", id: "00000000-0000-0000-0000-000000000201", selectIndex: 0 }
-  ])("opens unread stories through the $label link", async ({ label, key, id, selectIndex }) => {
+    { label: "stories", key: "feedId", id: "00000000-0000-0000-0000-000000000101" },
+    { label: "news", key: "folderId", id: "00000000-0000-0000-0000-000000000201" }
+  ])("opens unread stories through the $label link", async ({ label, key, id }) => {
     await act(async () => {
       root.render(
         <MemoryRouter initialEntries={["/feeds"]}>
@@ -136,15 +136,19 @@ describe("FeedsRoute", () => {
       read: false,
       [key]: id
     });
-    const select = container.querySelectorAll<HTMLSelectElement>(".toolbar-filter select")[selectIndex];
-    expect(select?.value).toBe(id);
-
-    await act(async () => {
-      if (select) {
+    if (key === "feedId") {
+      const input = container.querySelector<HTMLInputElement>('[role="combobox"]')!;
+      expect(input.value).toBe("Example feed");
+      await act(async () => input.focus());
+      await act(async () => container.querySelector<HTMLElement>('[role="option"]')!.click());
+    } else {
+      const select = container.querySelector<HTMLSelectElement>(".toolbar-filter select")!;
+      expect(select.value).toBe(id);
+      await act(async () => {
         select.value = "";
         select.dispatchEvent(new Event("change", { bubbles: true }));
-      }
-    });
+      });
+    }
 
     expect(apiMocks.listItems).toHaveBeenLastCalledWith({ signal: expect.any(AbortSignal), cursor: null, limit: 100, read: false });
   });

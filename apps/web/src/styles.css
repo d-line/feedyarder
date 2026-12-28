@@ -988,3 +988,35 @@ kbd {
   background: var(--panel);
   color: var(--error);
 }
+
+.feed-selector {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.feed-options {
+  position: absolute;
+  z-index: 1;
+  top: 100%;
+  right: 0;
+  width: max(100%, min(24rem, 85vw));
+  max-height: min(20rem, 45dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.feed-options > div {
+  padding: 0.6rem;
+  overflow-wrap: anywhere;
+}
+
+.feed-options [role="option"] { cursor: pointer; }
+.feed-options [aria-selected="true"] { color: var(--accent); background: var(--selected); }
+.feed-options [role="option"]:hover { color: var(--field); background: var(--accent); }
+
+@media (min-width: 48.01rem) {
+  .feed-options { width: max(100%, 20rem); }
+}

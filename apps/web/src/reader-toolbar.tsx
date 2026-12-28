@@ -1,3 +1,4 @@
+import { FeedSelector } from "./feed-selector.js";
 import {
   memo,
   type Dispatch,
@@ -107,22 +108,7 @@ export const ReaderToolbar = memo(function ReaderToolbar({
           </select>
         </label>
 
-        <label className="toolbar-filter">
-          <span className="toolbar-label">feed</span>
-          <select
-            onChange={(event) =>
-              updateScopeFilter("feedId", event.target.value)
-            }
-            value={feedId}
-          >
-            <option value="">all</option>
-            {feeds.map((feed) => (
-              <option key={feed.id} value={feed.id}>
-                {feed.title ?? feed.feedUrl}
-              </option>
-            ))}
-          </select>
-        </label>
+        <FeedSelector feeds={feeds} feedId={feedId} updateScopeFilter={updateScopeFilter} />
 
         <form
           className="toolbar-search"

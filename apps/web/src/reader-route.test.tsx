@@ -50,7 +50,8 @@ it("ignores late pagination after search and cancels pending work on unmount", a
     });
     expect(api.listItems).toHaveBeenCalledTimes(2);
     expect(api.listItems.mock.calls[1]?.[0].cursor).toBe("more");
-    container.querySelector("input")!.value = "  current ";
+    container.querySelector<HTMLInputElement>('input[type="search"]')!.value =
+      "  current ";
     await act(async () => {
       container
         .querySelector("form")!
