@@ -1,6 +1,6 @@
 import { useCallback, memo, type RefObject } from "react";
 import type { Item } from "@feedyarder/contracts";
-import moment from "moment";
+import { RelativeTime } from "./relative-time.js";
 import { StoryExpandedCard } from "./story-expanded-card.js";
 
 interface Props {
@@ -54,7 +54,13 @@ export const StoryRow = memo(function StoryRow({
         <span className="story-active-marker">{isActive ? ">" : " "}</span>
         <span className="story-feed">{item.feedTitle ?? "unknown-feed"}</span>
         <span className="story-title">{item.title ?? "(untitled item)"}</span>
-        <span className="story-time">{formatItemTimestamp(item)}</span>
+        <span className="story-time">
+          {item.publishedAt ? (
+            <RelativeTime value={item.publishedAt} />
+          ) : (
+            "(no pub date)"
+          )}
+        </span>
       </button>
 
       {isExpanded ? (
@@ -70,12 +76,3 @@ export const StoryRow = memo(function StoryRow({
     </article>
   );
 });
-function formatRelativeTimestamp(value: string): string {
-  return moment(value).fromNow();
-}
-
-function formatItemTimestamp(item: Item): string {
-  return item.publishedAt
-    ? formatRelativeTimestamp(item.publishedAt)
-    : "(no pub date)";
-}

@@ -1,9 +1,6 @@
 import { useEffect, useState } from "react";
-import {
-  type Item,
-  type SimilarItemsResponse
-} from "@feedyarder/contracts";
-import moment from "moment";
+import { type Item, type SimilarItemsResponse } from "@feedyarder/contracts";
+import { RelativeTime } from "./relative-time.js";
 
 import { getApiErrorMessage, listSimilarItems } from "./api-client.js";
 
@@ -16,7 +13,7 @@ interface SimilarArticlesProps {
 
 export function SimilarArticles({
   itemId,
-  onSelectItem
+  onSelectItem,
 }: SimilarArticlesProps) {
   const [response, setResponse] = useState<SimilarItemsResponse | null>(
     () => responseCache.get(itemId) ?? null
@@ -41,7 +38,7 @@ export function SimilarArticles({
 
     void listSimilarItems(itemId, {
       limit: 5,
-      signal: controller.signal
+      signal: controller.signal,
     })
       .then((result) => {
         if (result.status === "ready") {
@@ -123,7 +120,11 @@ export function SimilarArticles({
               {item.title ?? "(untitled item)"}
             </span>
             <span className="similar-article-time">
-              {item.publishedAt ? moment(item.publishedAt).fromNow() : "no date"}
+              {item.publishedAt ? (
+                <RelativeTime value={item.publishedAt} />
+              ) : (
+                "no date"
+              )}
             </span>
           </button>
         ))}
