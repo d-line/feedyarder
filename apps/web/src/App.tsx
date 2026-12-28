@@ -106,8 +106,9 @@ export function App() {
         >
           FY
         </NavLink>
+        <span className="wordmark">feedyarder</span>
         <nav className="nav-list" aria-label="Primary">
-          {navItems.map((item) => (
+          {navItems.filter(item => !state.user || item.to !== "/setup").map((item) => (
             <NavLink
               key={item.to}
               className={({ isActive }) =>
@@ -115,7 +116,7 @@ export function App() {
               }
               to={item.to}
             >
-              <span className="nav-prefix">&gt;</span>
+              <span className="nav-prefix" aria-hidden="true">/</span>
               {item.label}
             </NavLink>
           ))}

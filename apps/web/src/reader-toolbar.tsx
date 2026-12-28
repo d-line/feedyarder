@@ -36,8 +36,8 @@ export const ReaderToolbar = memo(function ReaderToolbar({
   return (
     <div className="toolbar toolbar-stacked">
       <div className="toolbar">
-        <span className="toolbar-label">view</span>
         <button
+          aria-pressed={filters.readMode === "unread"}
           className={
             filters.readMode === "unread"
               ? "toolbar-button toolbar-button-active"
@@ -54,6 +54,7 @@ export const ReaderToolbar = memo(function ReaderToolbar({
           unread
         </button>
         <button
+          aria-pressed={filters.readMode === "all"}
           className={
             filters.readMode === "all"
               ? "toolbar-button toolbar-button-active"
@@ -70,6 +71,7 @@ export const ReaderToolbar = memo(function ReaderToolbar({
           all
         </button>
         <button
+          aria-pressed={filters.starredOnly}
           className={
             filters.starredOnly
               ? "toolbar-button toolbar-button-active"
@@ -83,7 +85,7 @@ export const ReaderToolbar = memo(function ReaderToolbar({
           }
           type="button"
         >
-          starred
+          <span aria-hidden="true" className="story-star">★</span> starred
         </button>
       </div>
 
@@ -134,7 +136,8 @@ export const ReaderToolbar = memo(function ReaderToolbar({
           }}
         >
           <input
-            placeholder="search items"
+            aria-label="Search stories"
+            placeholder="search stories"
             ref={searchInputRef}
             type="search"
           />

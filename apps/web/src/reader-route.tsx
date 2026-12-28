@@ -412,8 +412,15 @@ export function ReaderRoute() {
 
   return (
     <section className="screen-content">
-      <header className="section-header">
-        <p className="section-kicker">$ reader</p>
+      <header className="reader-header">
+        <h1 className="section-kicker">~ / reader</h1>
+        <div className="reader-keys">
+          <span><kbd>j</kbd> <kbd>k</kbd> move</span>
+          <span><kbd>o</kbd> open</span>
+          <span><kbd>m</kbd> read</span>
+          <span><kbd>s</kbd> star</span>
+          <span><kbd>/</kbd> search</span>
+        </div>
       </header>
 
       <ReaderToolbar
@@ -430,6 +437,13 @@ export function ReaderRoute() {
       {errorMessage ? <p className="form-error">{errorMessage}</p> : null}
       {isLoading ? <p className="section-copy">Loading items...</p> : null}
 
+      {items.length > 0 && (
+        <div className="story-columns" aria-hidden="true">
+          <span>Feed</span>
+          <span>Story</span>
+          <span>Published ↓</span>
+        </div>
+      )}
       <div className="story-list" role="list">
         {items.map((item, index) => {
           const isExpanded = expandedItemId === item.id;
