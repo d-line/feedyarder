@@ -25,7 +25,6 @@ export function ReaderRoute() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [activeItemId, setActiveItemId] = useState("");
   const [expandedItemId, setExpandedItemId] = useState<string | null>(null);
-  const [searchInput, setSearchInput] = useState("");
   const [filters, setFilters] = useState<ReaderFilters>({
     q: "",
     readMode: "unread",
@@ -383,8 +382,6 @@ export function ReaderRoute() {
         filters={filters}
         setFilters={setFilters}
         updateScopeFilter={updateScopeFilter}
-        searchInput={searchInput}
-        setSearchInput={setSearchInput}
         searchInputRef={searchInputRef}
       />
       {errorMessage ? <p className="form-error">{errorMessage}</p> : null}

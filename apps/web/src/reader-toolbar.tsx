@@ -20,8 +20,6 @@ interface Props {
   filters: ReaderFilters;
   setFilters: Dispatch<SetStateAction<ReaderFilters>>;
   updateScopeFilter: (key: "folderId" | "feedId", value: string) => void;
-  searchInput: string;
-  setSearchInput: (value: string) => void;
   searchInputRef: RefObject<HTMLInputElement | null>;
 }
 
@@ -33,8 +31,6 @@ export const ReaderToolbar = memo(function ReaderToolbar({
   filters,
   setFilters,
   updateScopeFilter,
-  searchInput,
-  setSearchInput,
   searchInputRef,
 }: Props) {
   return (
@@ -130,18 +126,17 @@ export const ReaderToolbar = memo(function ReaderToolbar({
           className="toolbar-search"
           onSubmit={(event) => {
             event.preventDefault();
+            const q = searchInputRef.current?.value.trim() ?? "";
             setFilters((current) => ({
               ...current,
-              q: searchInput.trim(),
+              q,
             }));
           }}
         >
           <input
-            onChange={(event) => setSearchInput(event.target.value)}
             placeholder="search items"
             ref={searchInputRef}
             type="search"
-            value={searchInput}
           />
           <button type="submit">search</button>
         </form>
