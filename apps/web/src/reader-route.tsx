@@ -1,3 +1,4 @@
+import { ReaderToolbar, type ReaderFilters } from "./reader-toolbar.js";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { type Feed, type Folder, type Item } from "@feedyarder/contracts";
@@ -25,9 +26,9 @@ export function ReaderRoute() {
   const [activeItemId, setActiveItemId] = useState("");
   const [expandedItemId, setExpandedItemId] = useState<string | null>(null);
   const [searchInput, setSearchInput] = useState("");
-  const [filters, setFilters] = useState({
+  const [filters, setFilters] = useState<ReaderFilters>({
     q: "",
-    readMode: "unread" as "all" | "unread",
+    readMode: "unread",
     starredOnly: false,
   });
   const itemRefs = useRef<Record<string, HTMLElement | null>>({});
@@ -374,116 +375,18 @@ export function ReaderRoute() {
         <p className="section-kicker">$ reader</p>
       </header>
 
-      <div className="toolbar toolbar-stacked">
-        <div className="toolbar">
-          <span className="toolbar-label">view</span>
-          <button
-            className={
-              filters.readMode === "unread"
-                ? "toolbar-button toolbar-button-active"
-                : "toolbar-button"
-            }
-            onClick={() =>
-              setFilters((current) => ({
-                ...current,
-                readMode: "unread",
-              }))
-            }
-            type="button"
-          >
-            unread
-          </button>
-          <button
-            className={
-              filters.readMode === "all"
-                ? "toolbar-button toolbar-button-active"
-                : "toolbar-button"
-            }
-            onClick={() =>
-              setFilters((current) => ({
-                ...current,
-                readMode: "all",
-              }))
-            }
-            type="button"
-          >
-            all
-          </button>
-          <button
-            className={
-              filters.starredOnly
-                ? "toolbar-button toolbar-button-active"
-                : "toolbar-button"
-            }
-            onClick={() =>
-              setFilters((current) => ({
-                ...current,
-                starredOnly: !current.starredOnly,
-              }))
-            }
-            type="button"
-          >
-            starred
-          </button>
-        </div>
-
-        <div className="toolbar">
-          <label className="toolbar-filter">
-            <span className="toolbar-label">folder</span>
-            <select
-              onChange={(event) =>
-                updateScopeFilter("folderId", event.target.value)
-              }
-              value={folderId}
-            >
-              <option value="">all</option>
-              {folders.map((folder) => (
-                <option key={folder.id} value={folder.id}>
-                  {folder.title}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="toolbar-filter">
-            <span className="toolbar-label">feed</span>
-            <select
-              onChange={(event) =>
-                updateScopeFilter("feedId", event.target.value)
-              }
-              value={feedId}
-            >
-              <option value="">all</option>
-              {feeds.map((feed) => (
-                <option key={feed.id} value={feed.id}>
-                  {feed.title ?? feed.feedUrl}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <form
-            className="toolbar-search"
-            onSubmit={(event) => {
-              event.preventDefault();
-              setFilters((current) => ({
-                ...current,
-                q: searchInput.trim(),
-              }));
-            }}
-          >
-            <input
-              onChange={(event) => setSearchInput(event.target.value)}
-              placeholder="search items"
-              ref={searchInputRef}
-              type="search"
-              value={searchInput}
-            />
-            <button type="submit">search</button>
-          </form>
-        </div>
-      </div>
-
+      <ReaderToolbar
+        feeds={feeds}
+        folders={folders}
+        feedId={feedId}
+        folderId={folderId}
+        filters={filters}
+        setFilters={setFilters}
+        updateScopeFilter={updateScopeFilter}
+        searchInput={searchInput}
+        setSearchInput={setSearchInput}
+        searchInputRef={searchInputRef}
+      />
       {errorMessage ? <p className="form-error">{errorMessage}</p> : null}
       {isLoading ? <p className="section-copy">Loading items...</p> : null}
 
