@@ -8,7 +8,8 @@
     "dev": "vite",
     "lint": "eslint \"src/**/*.{ts,tsx}\"",
     "test": "vitest run",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "bench:reader": "vitest run --config vitest.reader.config.ts"
   },
   "dependencies": {
     "@feedyarder/contracts": "0.1.0",
