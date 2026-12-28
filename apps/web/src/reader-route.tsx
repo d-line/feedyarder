@@ -37,17 +37,70 @@ export function ReaderRoute() {
   const [directoryError, setDirectoryError] = useState<string | null>(null);
 
   useEffect(() => {
-    Promise.all([listFolders(), listFeeds()])
+    const controller = new AbortController();
+    const { signal } = controller;
+    Promise.all([listFolders(signal), listFeeds({ signal })])
       .then(([folders, feeds]) => {
+        if (signal.aborted) return;
         setFolders(folders);
         setFeeds(feeds);
       })
-      .catch((error) => setDirectoryError(getApiErrorMessage(error)));
+      .catch((error) => {
+        if (!signal.aborted) setDirectoryError(getApiErrorMessage(error));
+      });
+    return () => controller.abort();
   }, []);
 
+  const pendingPage = useRef<AbortController | null>(null);
+  const loadPage = useCallback(
+    async (cursor: string | null) => {
+      if (pendingPage.current) return;
+      const controller = new AbortController();
+      pendingPage.current = controller;
+      const { signal } = controller;
+      if (cursor === null) {
+        setIsLoading(true);
+        setIsLoadingMore(false);
+        setNextCursor(null);
+        setItems([]);
+      } else setIsLoadingMore(true);
+      setErrorMessage(null);
+      try {
+        const page = await listItems({
+          signal,
+          cursor,
+          limit: 100,
+          ...(feedId ? { feedId } : {}),
+          ...(folderId ? { folderId } : {}),
+          ...(filters.q ? { q: filters.q } : {}),
+          ...(filters.readMode === "unread" ? { read: false } : {}),
+          ...(filters.starredOnly ? { starred: true } : {}),
+        });
+        if (signal.aborted) return;
+        setItems((current) =>
+          cursor === null ? page.items : [...current, ...page.items]
+        );
+        setNextCursor(page.nextCursor);
+      } catch (error) {
+        if (!signal.aborted) setErrorMessage(getErrorMessage(error));
+      } finally {
+        if (!signal.aborted) {
+          pendingPage.current = null;
+          setIsLoading(false);
+          setIsLoadingMore(false);
+        }
+      }
+    },
+    [feedId, folderId, filters.q, filters.readMode, filters.starredOnly]
+  );
+
   useEffect(() => {
-    void loadReaderState(true);
-  }, [feedId, folderId, filters.q, filters.readMode, filters.starredOnly]);
+    void loadPage(null);
+    return () => {
+      pendingPage.current?.abort();
+      pendingPage.current = null;
+    };
+  }, [loadPage]);
 
   useEffect(() => {
     if (items.length === 0) {
@@ -66,7 +119,13 @@ export function ReaderRoute() {
   }, [activeItemId, expandedItemId, items]);
 
   useEffect(() => {
-    if (!nextCursor || isLoadingMore || isLoading || items.length === 0) {
+    if (
+      errorMessage ||
+      !nextCursor ||
+      isLoadingMore ||
+      isLoading ||
+      items.length === 0
+    ) {
       return;
     }
 
@@ -76,13 +135,14 @@ export function ReaderRoute() {
       return;
     }
 
+    let disconnected = false;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (!entries[0]?.isIntersecting) {
+        if (disconnected || !entries[0]?.isIntersecting) {
           return;
         }
 
-        void loadReaderState(false);
+        void loadPage(nextCursor);
       },
       {
         threshold: 0.01,
@@ -92,44 +152,10 @@ export function ReaderRoute() {
     observer.observe(target);
 
     return () => {
+      disconnected = true;
       observer.disconnect();
     };
-  }, [isLoading, isLoadingMore, items, nextCursor]);
-
-  async function loadReaderState(reset: boolean): Promise<void> {
-    try {
-      if (reset) {
-        setIsLoading(true);
-      } else {
-        setIsLoadingMore(true);
-      }
-
-      setErrorMessage(null);
-
-      const itemResponse = await loadItemsPage(reset ? null : nextCursor);
-      setItems((current) =>
-        reset ? itemResponse.items : [...current, ...itemResponse.items]
-      );
-      setNextCursor(itemResponse.nextCursor);
-    } catch (error) {
-      setErrorMessage(getErrorMessage(error));
-    } finally {
-      setIsLoading(false);
-      setIsLoadingMore(false);
-    }
-  }
-
-  async function loadItemsPage(cursor: string | null) {
-    return listItems({
-      cursor,
-      limit: 100,
-      ...(feedId ? { feedId } : {}),
-      ...(folderId ? { folderId } : {}),
-      ...(filters.q ? { q: filters.q } : {}),
-      ...(filters.readMode === "unread" ? { read: false } : {}),
-      ...(filters.starredOnly ? { starred: true } : {}),
-    });
-  }
+  }, [errorMessage, isLoading, isLoadingMore, items, nextCursor, loadPage]);
 
   const updateScopeFilter = useCallback(
     (key: "feedId" | "folderId", value: string): void => {
@@ -435,7 +461,7 @@ export function ReaderRoute() {
         <div className="load-more-row">
           <button
             disabled={isLoadingMore}
-            onClick={() => void loadReaderState(false)}
+            onClick={() => void loadPage(nextCursor)}
             type="button"
           >
             {isLoadingMore ? "loading..." : "load more"}

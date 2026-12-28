@@ -128,6 +128,7 @@ describe("FeedsRoute", () => {
     });
 
     expect(apiMocks.listItems).toHaveBeenLastCalledWith({
+      signal: expect.any(AbortSignal),
       cursor: null,
       limit: 100,
       read: false,
@@ -143,6 +144,6 @@ describe("FeedsRoute", () => {
       }
     });
 
-    expect(apiMocks.listItems).toHaveBeenLastCalledWith({ cursor: null, limit: 100, read: false });
+    expect(apiMocks.listItems).toHaveBeenLastCalledWith({ signal: expect.any(AbortSignal), cursor: null, limit: 100, read: false });
   });
 });

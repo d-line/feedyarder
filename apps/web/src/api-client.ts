@@ -36,6 +36,7 @@ interface ApiRequestOptions<T> extends Omit<RequestInit, "body"> {
 }
 
 export interface ListItemsInput {
+  signal?: AbortSignal;
   cursor?: string | null;
   feedId?: string;
   folderId?: string;
@@ -119,9 +120,10 @@ export async function fetchCurrentUser(): Promise<User | null> {
   }
 }
 
-export async function listFolders(): Promise<Folder[]> {
+export async function listFolders(signal?: AbortSignal): Promise<Folder[]> {
   return apiRequest("/folders", {
-    schema: folderListResponseSchema
+    schema: folderListResponseSchema,
+    ...(signal ? { signal } : {})
   });
 }
 
@@ -156,7 +158,7 @@ export async function deleteFolder(folderId: string): Promise<void> {
   });
 }
 
-export async function listFeeds(input: { includeStatistics?: boolean } = {}): Promise<Feed[]> {
+export async function listFeeds(input: { includeStatistics?: boolean; signal?: AbortSignal } = {}): Promise<Feed[]> {
   const params = new URLSearchParams();
 
   if (input.includeStatistics) {
@@ -166,7 +168,8 @@ export async function listFeeds(input: { includeStatistics?: boolean } = {}): Pr
   const query = params.size > 0 ? `?${params.toString()}` : "";
 
   return apiRequest(`/feeds${query}`, {
-    schema: feedListResponseSchema
+    schema: feedListResponseSchema,
+    ...(input.signal ? { signal: input.signal } : {})
   });
 }
 
@@ -261,7 +264,8 @@ export async function listItems(input: ListItemsInput): Promise<ItemListResponse
   }
 
   return apiRequest(`/items?${params.toString()}`, {
-    schema: itemListResponseSchema
+    schema: itemListResponseSchema,
+    ...(input.signal ? { signal: input.signal } : {})
   });
 }
 

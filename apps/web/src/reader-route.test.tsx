@@ -1,0 +1,77 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { MemoryRouter } from "react-router-dom";
+import { expect, it, vi } from "vitest";
+import { ReaderRoute } from "./reader-route.js";
+
+const api = vi.hoisted(() => ({
+  listFeeds: vi.fn().mockResolvedValue([]),
+  listFolders: vi.fn().mockResolvedValue([]),
+  listItems: vi.fn(),
+  getApiErrorMessage: String,
+}));
+vi.mock("./api-client.js", () => api);
+
+it("ignores late pagination after search and cancels pending work on unmount", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const page = (title: string) => ({
+    items: [{ id: title, title }],
+    nextCursor: "more",
+  });
+  let finish!: (result: ReturnType<typeof page>) => void;
+  const delayed = new Promise<ReturnType<typeof page>>((resolve) => {
+    finish = resolve;
+  });
+  api.listItems
+    .mockResolvedValueOnce(page("first"))
+    .mockReturnValueOnce(delayed)
+    .mockResolvedValueOnce(page("current"))
+    .mockReturnValueOnce(new Promise(() => {}));
+  try {
+    await act(async () =>
+      root.render(
+        <MemoryRouter>
+          <ReaderRoute />
+        </MemoryRouter>
+      )
+    );
+    const more = () =>
+      container
+        .querySelector<HTMLButtonElement>(".load-more-row button")!
+        .click();
+    await act(async () => {
+      more();
+      more();
+    });
+    expect(api.listItems).toHaveBeenCalledTimes(2);
+    expect(api.listItems.mock.calls[1]?.[0].cursor).toBe("more");
+    container.querySelector("input")!.value = "  current ";
+    await act(async () => {
+      container
+        .querySelector("form")!
+        .dispatchEvent(
+          new Event("submit", { bubbles: true, cancelable: true })
+        );
+    });
+    expect(api.listItems.mock.calls[1]?.[0].signal.aborted).toBe(true);
+    expect(api.listItems.mock.calls[2]?.[0]).toMatchObject({
+      q: "current",
+      cursor: null,
+    });
+    await act(async () => finish(page("obsolete")));
+    expect(container.querySelector(".story-list")?.textContent).toContain(
+      "current"
+    );
+    expect(container.textContent).not.toContain("obsolete");
+    expect(api.listFeeds).toHaveBeenCalledTimes(1);
+    expect(api.listFolders).toHaveBeenCalledTimes(1);
+    await act(async () => more());
+  } finally {
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
+  }
+  expect(api.listItems.mock.calls[3]?.[0].signal.aborted).toBe(true);
+});
